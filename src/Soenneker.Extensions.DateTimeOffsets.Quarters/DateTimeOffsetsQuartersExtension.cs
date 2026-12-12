@@ -1,5 +1,4 @@
-﻿using Soenneker.Enums.UnitOfTime;
-using System;
+﻿using System;
 using System.Diagnostics.Contracts;
 
 namespace Soenneker.Extensions.DateTimeOffsets.Quarters;
@@ -22,7 +21,7 @@ public static class DateTimeOffsetsQuartersExtension
     /// </remarks>
     [Pure]
     public static DateTimeOffset ToStartOfQuarter(this DateTimeOffset dateTimeOffset) =>
-        dateTimeOffset.Trim(UnitOfTime.Quarter); // delegates to Trim(Quarter)
+        new DateTimeOffset(dateTimeOffset.Year, (dateTimeOffset.Month - 1) / 3 * 3 + 1, 1, 0, 0, 0, dateTimeOffset.Offset);
 
     /// <summary>
     /// Returns the end of the quarter containing <paramref name="dateTimeOffset"/>.
@@ -36,7 +35,7 @@ public static class DateTimeOffsetsQuartersExtension
     /// </remarks>
     [Pure]
     public static DateTimeOffset ToEndOfQuarter(this DateTimeOffset dateTimeOffset) =>
-        dateTimeOffset.TrimEnd(UnitOfTime.Quarter); // delegates to TrimEnd(Quarter)
+        dateTimeOffset.ToStartOfQuarter().AddMonths(3).AddTicks(-1);
 
     /// <summary>
     /// Returns the start of the next quarter relative to <paramref name="dateTimeOffset"/>.
