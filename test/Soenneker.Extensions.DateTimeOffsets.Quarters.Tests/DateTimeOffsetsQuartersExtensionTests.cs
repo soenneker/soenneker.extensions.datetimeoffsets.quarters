@@ -20,8 +20,7 @@ public sealed class DateTimeOffsetsQuartersExtensionTests : UnitTest
     [Test]
     public void Tz_boundaries_recalculate_the_offset_at_each_local_quarter()
     {
-        TimeZoneInfo eastern = TimeZoneInfo.FindSystemTimeZoneById(
-            OperatingSystem.IsWindows() ? "Eastern Standard Time" : "America/New_York");
+        TimeZoneInfo eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
         var februaryInstant = new DateTimeOffset(2024, 2, 15, 12, 0, 0, TimeSpan.Zero);
 
         februaryInstant.ToStartOfTzQuarter(eastern)

@@ -38,7 +38,7 @@ The available methods are `ToStartOfQuarter()`, `ToEndOfQuarter()`, `ToStartOfPr
 Use the `Tz` methods when the input represents an instant and a time zone determines which local quarter contains it. Results are UTC `DateTimeOffset` values with a zero offset.
 
 ```csharp
-TimeZoneInfo eastern = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
+TimeZoneInfo eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
 var instant = new DateTimeOffset(2024, 2, 15, 12, 0, 0, TimeSpan.Zero);
 
 DateTimeOffset currentStartUtc = instant.ToStartOfTzQuarter(eastern);
