@@ -182,6 +182,9 @@ public static class DateTimeOffsetsQuartersExtension
     [Pure]
     private static DateTimeOffset ToStartOfTzQuarterAtOffset(DateTimeOffset utcInstant, TimeZoneInfo tz, int quarterOffset)
     {
+        if (ReferenceEquals(tz, TimeZoneInfo.Utc))
+            return utcInstant.ToUniversalTime().ToStartOfQuarter().AddMonths(quarterOffset * 3);
+
         DateTime local = TimeZoneInfo.ConvertTimeFromUtc(utcInstant.UtcDateTime, tz);
         int startMonth = (local.Month - 1) / 3 * 3 + 1;
         DateTime localStart = new DateTime(local.Year, startMonth, 1, 0, 0, 0, DateTimeKind.Unspecified)
