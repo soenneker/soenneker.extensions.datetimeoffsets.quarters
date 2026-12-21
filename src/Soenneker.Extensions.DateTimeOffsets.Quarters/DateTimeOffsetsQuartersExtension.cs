@@ -38,7 +38,7 @@ public static class DateTimeOffsetsQuartersExtension
     /// </remarks>
     [Pure]
     public static DateTimeOffset ToEndOfQuarter(this DateTimeOffset dateTimeOffset) =>
-        dateTimeOffset.ToStartOfQuarter().AddMonths(3).AddTicks(-1);
+        ShiftQuarterStart(dateTimeOffset, 1).AddTicks(-1);
 
     /// <summary>
     /// Returns the start of the next quarter relative to <paramref name="dateTimeOffset"/>.
@@ -48,8 +48,7 @@ public static class DateTimeOffsetsQuartersExtension
     /// <remarks>No time zone conversion is performed and the offset is preserved.</remarks>
     [Pure]
     public static DateTimeOffset ToStartOfNextQuarter(this DateTimeOffset dateTimeOffset) =>
-        dateTimeOffset.ToStartOfQuarter()
-                      .AddMonths(3);
+        ShiftQuarterStart(dateTimeOffset, 1);
 
     /// <summary>
     /// Returns the start of the previous quarter relative to <paramref name="dateTimeOffset"/>.
@@ -59,8 +58,7 @@ public static class DateTimeOffsetsQuartersExtension
     /// <remarks>No time zone conversion is performed and the offset is preserved.</remarks>
     [Pure]
     public static DateTimeOffset ToStartOfPreviousQuarter(this DateTimeOffset dateTimeOffset) =>
-        dateTimeOffset.ToStartOfQuarter()
-                      .AddMonths(-3);
+        ShiftQuarterStart(dateTimeOffset, -1);
 
     /// <summary>
     /// Returns the end of the next quarter relative to <paramref name="dateTimeOffset"/>.
@@ -72,9 +70,7 @@ public static class DateTimeOffsetsQuartersExtension
     /// </remarks>
     [Pure]
     public static DateTimeOffset ToEndOfNextQuarter(this DateTimeOffset dateTimeOffset) =>
-        dateTimeOffset.ToStartOfQuarter()
-                      .AddMonths(6)
-                      .AddTicks(-1);
+        ShiftQuarterStart(dateTimeOffset, 2).AddTicks(-1);
 
     /// <summary>
     /// Returns the end of the previous quarter relative to <paramref name="dateTimeOffset"/>.
@@ -187,8 +183,8 @@ public static class DateTimeOffsetsQuartersExtension
     {
         if (ReferenceEquals(tz, TimeZoneInfo.Utc))
         {
-            DateTimeOffset start = utcInstant.ToUniversalTime().ToStartOfQuarter();
-            return quarterOffset == 0 ? start : start.AddMonths(quarterOffset * 3);
+            DateTimeOffset utc = utcInstant.ToUniversalTime();
+            return quarterOffset == 0 ? utc.ToStartOfQuarter() : ShiftQuarterStart(utc, quarterOffset);
         }
 
         DateTime local = TimeZoneInfo.ConvertTimeFromUtc(utcInstant.UtcDateTime, tz);
@@ -198,6 +194,20 @@ public static class DateTimeOffsetsQuartersExtension
         if (quarterOffset != 0)
             localStart = localStart.AddMonths(quarterOffset * 3);
 
+        if (ReferenceEquals(_lastBoundary.Zone, tz) && _lastBoundary.Local == localStart)
+            return _lastBoundary.Utc;
+
+        DateTimeOffset resolved = ResolveUncached(localStart, tz);
+        _lastBoundary = (tz, localStart, resolved);
+        return resolved;
+    }
+
+    // Only the most recent successful conversion is retained on each thread.
+    [System.ThreadStatic]
+    private static (TimeZoneInfo? Zone, DateTime Local, DateTimeOffset Utc) _lastBoundary;
+
+    private static DateTimeOffset ResolveUncached(DateTime localStart, TimeZoneInfo tz)
+    {
         while (tz.IsInvalidTime(localStart))
             localStart = localStart.AddMinutes(1);
 
@@ -215,5 +225,28 @@ public static class DateTimeOffsetsQuartersExtension
         }
 
         return new DateTimeOffset(utcStart, TimeSpan.Zero);
+    }
+
+    private static DateTimeOffset ShiftQuarterStart(DateTimeOffset dateTimeOffset, int quarterOffset)
+    {
+        (int year, int month, _) = dateTimeOffset.DateTime;
+
+        // Preserve the original validation order near the representable limits.
+        if (year is 1 or 9999)
+            return dateTimeOffset.ToStartOfQuarter().AddMonths(quarterOffset * 3);
+
+        int target = ((month - 1) / 3 + quarterOffset) * 3 + 1;
+        if (target > 12)
+        {
+            target -= 12;
+            year++;
+        }
+        else if (target < 1)
+        {
+            target += 12;
+            year--;
+        }
+
+        return new DateTimeOffset(year, target, 1, 0, 0, 0, dateTimeOffset.Offset);
     }
 }
