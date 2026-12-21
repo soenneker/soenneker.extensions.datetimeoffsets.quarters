@@ -20,8 +20,11 @@ public static class DateTimeOffsetsQuartersExtension
     /// No time zone conversion is performed and the offset is preserved. Quarter boundaries are Jan/Apr/Jul/Oct 1 at 00:00:00.
     /// </remarks>
     [Pure]
-    public static DateTimeOffset ToStartOfQuarter(this DateTimeOffset dateTimeOffset) =>
-        new DateTimeOffset(dateTimeOffset.Year, (dateTimeOffset.Month - 1) / 3 * 3 + 1, 1, 0, 0, 0, dateTimeOffset.Offset);
+    public static DateTimeOffset ToStartOfQuarter(this DateTimeOffset dateTimeOffset)
+    {
+        (int year, int month, _) = dateTimeOffset.DateTime;
+        return new DateTimeOffset(year, (month - 1) / 3 * 3 + 1, 1, 0, 0, 0, dateTimeOffset.Offset);
+    }
 
     /// <summary>
     /// Returns the end of the quarter containing <paramref name="dateTimeOffset"/>.
@@ -183,12 +186,17 @@ public static class DateTimeOffsetsQuartersExtension
     private static DateTimeOffset ToStartOfTzQuarterAtOffset(DateTimeOffset utcInstant, TimeZoneInfo tz, int quarterOffset)
     {
         if (ReferenceEquals(tz, TimeZoneInfo.Utc))
-            return utcInstant.ToUniversalTime().ToStartOfQuarter().AddMonths(quarterOffset * 3);
+        {
+            DateTimeOffset start = utcInstant.ToUniversalTime().ToStartOfQuarter();
+            return quarterOffset == 0 ? start : start.AddMonths(quarterOffset * 3);
+        }
 
         DateTime local = TimeZoneInfo.ConvertTimeFromUtc(utcInstant.UtcDateTime, tz);
-        int startMonth = (local.Month - 1) / 3 * 3 + 1;
-        DateTime localStart = new DateTime(local.Year, startMonth, 1, 0, 0, 0, DateTimeKind.Unspecified)
-                              .AddMonths(quarterOffset * 3);
+        (int year, int month, _) = local;
+        int startMonth = (month - 1) / 3 * 3 + 1;
+        var localStart = new DateTime(year, startMonth, 1);
+        if (quarterOffset != 0)
+            localStart = localStart.AddMonths(quarterOffset * 3);
 
         while (tz.IsInvalidTime(localStart))
             localStart = localStart.AddMinutes(1);
