@@ -194,37 +194,17 @@ public static class DateTimeOffsetsQuartersExtension
         if (quarterOffset != 0)
             localStart = localStart.AddMonths(quarterOffset * 3);
 
-        ref var cache = ref _lastBoundary;
-        bool sameZone = ReferenceEquals(cache.Zone, tz);
-        if (sameZone)
-        {
-            if (cache.Local == localStart)
-                return cache.Utc;
-            if (cache.PreviousLocal == localStart)
-                return cache.PreviousUtc;
-        }
+        if (ReferenceEquals(_lastBoundary.Zone, tz) && _lastBoundary.Local == localStart)
+            return _lastBoundary.Utc;
 
         DateTimeOffset resolved = ResolveUncached(localStart, tz);
-        if (sameZone)
-        {
-            cache.PreviousLocal = cache.Local;
-            cache.PreviousUtc = cache.Utc;
-        }
-        else
-        {
-            cache.Zone = tz;
-            cache.PreviousLocal = localStart;
-            cache.PreviousUtc = resolved;
-        }
-
-        cache.Local = localStart;
-        cache.Utc = resolved;
+        _lastBoundary = (tz, localStart, resolved);
         return resolved;
     }
 
-    // Keep both ends of a range on this thread. Changing zones replaces both entries.
+    // Only the most recent successful conversion is retained on each thread.
     [System.ThreadStatic]
-    private static (TimeZoneInfo? Zone, DateTime Local, DateTimeOffset Utc, DateTime PreviousLocal, DateTimeOffset PreviousUtc) _lastBoundary;
+    private static (TimeZoneInfo? Zone, DateTime Local, DateTimeOffset Utc) _lastBoundary;
 
     private static DateTimeOffset ResolveUncached(DateTime localStart, TimeZoneInfo tz)
     {
